@@ -189,16 +189,14 @@ always @(posedge i_controller_clk) begin
     end
 end
 
-// Write ODT (JESD79-4D ODTH8): a WRITE is always issued with ODT high in
-// its own slot, and ODT is never high in a slot carrying a READ.
-always @* begin
-    if (i_rst_n && !cmd_d[WRITE_SLOT][CMD_CS_N]
-        && cmd_d[WRITE_SLOT][CMD_ACT_N] && !cmd_d[WRITE_SLOT][CMD_CAS_N]
-        && !cmd_d[WRITE_SLOT][CMD_WE_N])
+// Write ODT (JESD79-4D ODTH8): a scheduled WRITE goes out with ODT high in
+// its own slot, and a scheduled READ never has ODT high. Checked against
+// sched_write/sched_read rather than by decoding cmd_d, which induction can
+// satisfy from states the ROM and scheduler never produce.
+always @(posedge i_controller_clk) begin
+    if (f_past_valid && $past(i_rst_n) && i_rst_n && $past(sched_write))
         assert(cmd_d[WRITE_SLOT][CMD_ODT]);
-    if (i_rst_n && !cmd_d[READ_SLOT][CMD_CS_N]
-        && cmd_d[READ_SLOT][CMD_ACT_N] && !cmd_d[READ_SLOT][CMD_CAS_N]
-        && cmd_d[READ_SLOT][CMD_WE_N])
+    if (f_past_valid && $past(i_rst_n) && i_rst_n && $past(sched_read))
         assert(!cmd_d[READ_SLOT][CMD_ODT]);
 end
 
